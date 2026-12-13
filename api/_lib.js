@@ -3,13 +3,14 @@ import crypto from "node:crypto";
 
 let redisClient;
 export function redis() {
-  if (!process.env.UPSTASH_REDIS_REST_URL || !process.env.UPSTASH_REDIS_REST_TOKEN) {
-    throw new Error("Upstash Redis is not configured. Add UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN.");
+  // Vercel's Upstash integration currently provisions KV_REST_API_* variables.
+  // Also accept the standard UPSTASH_REDIS_REST_* names for manual setups.
+  const url = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL;
+  const token = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN;
+  if (!url || !token) {
+    throw new Error("Redis is not configured. Connect Upstash to Vercel (KV_REST_API_URL / KV_REST_API_TOKEN) or set UPSTASH_REDIS_REST_URL / UPSTASH_REDIS_REST_TOKEN.");
   }
-  if (!redisClient) redisClient = new Redis({
-    url: process.env.UPSTASH_REDIS_REST_URL,
-    token: process.env.UPSTASH_REDIS_REST_TOKEN
-  });
+  if (!redisClient) redisClient = new Redis({ url, token });
   return redisClient;
 }
 
@@ -21,7 +22,7 @@ export function requireAdmin(req, res) {
   const expected = process.env.ADMIN_API_KEY;
   const supplied = req.headers["x-admin-key"];
   if (!expected) {
-    json(res, 503, { error: "Admin API key is not configured." });
+    json(res, 503, { error: "Admin API key is not configured. Add ADMIN_API_KEY in Vercel Environment Variables." });
     return false;
   }
   if (typeof supplied !== "string" || supplied.length !== expected.length ||
@@ -46,8 +47,7 @@ export function normalizeUrl(value) {
 }
 
 export function getGeo(req) {
-  // Vercel supplies approximate IP-derived location headers on supported plans/regions.
-  // These values are not GPS coordinates and can be absent or inaccurate.
+  // Approximate IP-derived location headers; never GPS and may be absent.
   const city = decodeHeader(req.headers["x-vercel-ip-city"]);
   const region = decodeHeader(req.headers["x-vercel-ip-country-region"]);
   const country = req.headers["x-vercel-ip-country"] || null;
