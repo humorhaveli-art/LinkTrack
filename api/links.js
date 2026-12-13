@@ -25,7 +25,9 @@ export default async function handler(req, res) {
       const record = { slug: code, destinationUrl: destination, title: String(title || "").slice(0, 100), createdAt: String(Date.now()), active: "1" };
       await db.hset(key, record);
       await db.sadd(LINKS_SET, code);
-      return json(res, 201, { link: { ...record, shortUrl: `${(process.env.PUBLIC_BASE_URL || "").replace(/\/$/, "")}/s/${code}` } });
+      const host = req.headers["x-forwarded-host"] || req.headers.host;
+      const base = (process.env.PUBLIC_BASE_URL || (host ? `https://${host}` : "")).replace(/\/$/, "");
+      return json(res, 201, { link: { ...record, shortUrl: `${base}/s/${code}` } });
     }
     if (req.method === "DELETE") {
       const slug = req.query.slug;
